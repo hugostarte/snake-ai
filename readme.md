@@ -1,5 +1,6 @@
 ## Snake AI - Apprentissage par renforcement via Q-Learning
 
+![Architecture](./assets/configuration.png)
 ![Architecture](./assets/Entrainement.png)
 ![Architecture](./assets/Partie1.png)
 
@@ -13,12 +14,13 @@ docker compose up --build
 
 
 ## Projet en Prod 
-le projet a été deployé sur un serveur VPS pour permettre a n'importe qui d'utiliser le projet. 
-Accessible a cet URL https://snake.french-robotics.com/
+Le projet à été deployé sur un serveur VPS pour permettre à n'importe qui de l'utiliser. 
+Accessible à cet URL https://snake.french-robotics.com/. 
 
-Le deploiement à été automatisé avec une pipeline CICD et se fait automatiquement sur leserveur VPS avec gitlab et ArgoCD.
-Un runner à été créé sur le serveur VPS afin de permetre d'executer ce pipeline. 
+Le deploiement à été automatisé avec une pipeline CICD et se fait automatiquement sur le serveur VPS avec gitlab et ArgoCD. Ainsi à chaque nouveau push sur master, une image est crée et Argo CD se charge de détecter et de deployer cette nouvelle image.  
+Un runner à été créé sur le serveur VPS afin de permetre d'executer ce pipeline.   
 Le projet que vous voyez donc ici est une version simplifiée du prjet global mis en prod.  
+Les consignes pour ce projet se trouvent dans Projet 1.html
 
 ![Architecture](./assets/pipeline.png)
 

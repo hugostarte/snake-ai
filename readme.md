@@ -26,6 +26,9 @@ Les consignes pour ce projet se trouvent dans Projet 1.html
 
 ![Architecture](./assets/argocd.png)
 
+Une interface de monitoring à également été faite avec grafana à fin de suivre les performances du serveur et l'impact de l'execution du script d'entrainement.
+
+![Architecture](./assets/grafana.png)
 
 
 ## Utilisation

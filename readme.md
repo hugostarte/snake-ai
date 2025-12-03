@@ -19,7 +19,7 @@ Accessible à cet URL https://snake.french-robotics.com/.
 
 Le deploiement à été automatisé avec une pipeline CICD et se fait automatiquement sur le serveur VPS avec gitlab et ArgoCD. Ainsi à chaque nouveau push sur master, une image est crée et Argo CD se charge de détecter et de deployer cette nouvelle image.  
 Un runner à été créé sur le serveur VPS afin de permetre d'executer ce pipeline.   
-Le projet que vous voyez donc ici est une version simplifiée du prjet global mis en prod.  
+Le projet que vous voyez donc ici est une version simplifiée du projet global mis en prod (Dispo sur demande si besoin)
 Les consignes pour ce projet se trouvent dans Projet 1.html
 
 ![Architecture](./assets/pipeline.png)

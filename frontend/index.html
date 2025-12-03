@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake avec apprentissage par renforcement</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: white;
+            color: #333;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 1px solid #e5e5e5;
+        }
+        
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        
+        .header p {
+            font-size: 0.95em;
+            color: #666;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e5e5e5;
+            background: white;
+        }
+        
+        .tab-button {
+            flex: 1;
+            padding: 16px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 500;
+            color: #999;
+            transition: all 0.2s ease;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .tab-button.active {
+            color: #333;
+            border-bottom-color: #333;
+        }
+        
+        .tab-button:hover {
+            color: #666;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.2s ease;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #333;
+            font-size: 0.85em;
+            line-height: 1.3;
+            min-height: 36px;
+        }
+        
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9em;
+            transition: all 0.2s ease;
+            flex-grow: 1;
+        }
+        
+        input[type="number"]:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #333;
+            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary {
+            background: #333;
+            color: white;
+            width: 100%;
+            padding: 14px;
+        }
+        
+        .btn-primary:hover {
+            background: #555;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 0.9em;
+        }
+        
+        .training-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        
+        .game-display {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid #e5e5e5;
+        }
+        
+        canvas {
+            display: block;
+            background: #f9f9f9;
+            border: 1px solid #e5e5e5;
+            margin-bottom: 15px;
+            border-radius: 6px;
+        }
+        
+        .stats {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid #e5e5e5;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 0.95em;
+        }
+        
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+        
+        .stat-label {
+            font-weight: 500;
+            color: #666;
+        }
+        
+        .stat-value {
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: #333;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .slider-container {
+            margin-top: 15px;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #333;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #333;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        
+        .chart-wrapper {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid #e5e5e5;
+        }
+        
+        .chart-title {
+            font-size: 1em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .params-display {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid #e5e5e5;
+            margin-bottom: 20px;
+        }
+        
+        .params-display h3 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 1em;
+        }
+        
+        .param-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+        
+        .param-item {
+            font-size: 0.9em;
+        }
+        
+        .param-label {
+            font-weight: 500;
+            color: #666;
+        }
+        
+        .param-value {
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .message {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.95em;
+        }
+        
+        .message.success {
+            background: #f0fdf4;
+            color: #166534;
+            border: 1px solid #dcfce7;
+        }
+        
+        .message.error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fee2e2;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .spinner {
+            border: 3px solid #f0f0f0;
+            border-top: 3px solid #333;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        h3 {
+            font-size: 0.95em;
+            margin: 25px 0 15px 0;
+            color: #333;
+        }
+        
+        h3:first-child {
+            margin-top: 0;
+        }
+        
+        .help-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 1px solid #e5e5e5;
+        }
+        
+        .help-section h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+        
+        .help-item {
+            margin-bottom: 20px;
+            padding: 16px;
+            background: #f9f9f9;
+            border-left: 3px solid #333;
+            border-radius: 4px;
+        }
+        
+        .help-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 6px;
+            font-size: 0.95em;
+        }
+        
+        .help-desc {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+        
+        .help-range {
+            color: #333;
+            font-weight: 500;
+            font-size: 0.9em;
+            margin-bottom: 6px;
+        }
+        
+        .fullscreen-popup {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            z-index: 10000;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        
+        .fullscreen-popup.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e5e5e5;
+            padding-bottom: 15px;
+        }
+        
+        .popup-header h2 {
+            margin: 0;
+            color: #333;
+        }
+        
+        .popup-close {
+            background: #f0f0f0;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .popup-close:hover {
+            background: #e0e0e0;
+        }
+        
+        .popup-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .popup-charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+        
+        .popup-chart-wrapper {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e5e5e5;
+        }
+        
+        .btn-fullscreen {
+            background: #555;
+            color: white;
+            padding: 10px 16px;
+            font-size: 0.9em;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .btn-fullscreen:hover {
+            background: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Snake avec apprentissage par renforcement</h1>
+            <p>Projet d'apprentissage par renforcement via Q-Learning</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab-button active" data-tab="config">Configuration</button>
+            <button class="tab-button" data-tab="training">Entraînement</button>
+            <button class="tab-button" data-tab="results">Résultats</button>
+        </div>
+        
+        <div id="config" class="tab-content active">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="episodes">Nombre d'épisodes</label>
+                    <input type="number" id="episodes" value="500" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="max_steps">Max steps par épisode</label>
+                    <input type="number" id="max_steps" value="200" min="10">
+                </div>
+                <div class="form-group">
+                    <label for="alpha">Alpha (α) - Taux d'apprentissage</label>
+                    <input type="number" id="alpha" value="0.4" min="0.01" max="1" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label for="gamma">Gamma (γ) - Facteur de discount</label>
+                    <input type="number" id="gamma" value="0.99" min="0" max="1" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label for="epsilon">Epsilon (ε) - Exploration initiale</label>
+                    <input type="number" id="epsilon" value="1.0" min="0" max="1" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label for="grid_size">Taille de la grille</label>
+                    <input type="number" id="grid_size" value="10" min="5" max="20">
+                </div>
+            </div>
+            
+            <button class="btn-primary" onclick="startTraining()">Lancer l'entraînement</button>
+            
+            <div class="help-section">
+                <h3>Guide des paramètres</h3>
+                
+                <div class="help-item">
+                    <div class="help-title">Nombre d'épisodes</div>
+                    <div class="help-desc">Nombre total de parties que l'agent va jouer</div>
+                    <div class="help-range">Min: 1 | Max: illimité</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Max steps par épisode</div>
+                    <div class="help-desc">Nombre maximal de mouvements autorisés par partie</div>
+                    <div class="help-range">Min: 10 | Max: illimité</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Alpha (α) - Taux d'apprentissage</div>
+                    <div class="help-desc">Vitesse à laquelle l'agent apprend de ses expériences</div>
+                    <div class="help-range">Min: 0.01 | Max: 1</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Gamma (γ) - Facteur de discount</div>
+                    <div class="help-desc">Importance accordée aux récompenses futures</div>
+                    <div class="help-range">Min: 0 | Max: 1</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Epsilon (ε) - Exploration initiale</div>
+                    <div class="help-desc">Probabilité d'explorer au hasard au début (vs exploiter ce qu'on a appris)</div>
+                    <div class="help-range">Min: 0 | Max: 1</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Taille de la grille</div>
+                    <div class="help-desc">Dimensions du plateau de jeu (grille × grille)</div>
+                    <div class="help-range">Min: 5 | Max: 20</div>
+                </div>
+                
+                <div class="help-item">
+                    <div class="help-title">Pas de visualisation</div>
+                    <div class="help-desc">Fréquence d'affichage du jeu (1 frame tous les N pas)</div>
+                    <div class="help-range">Min: 1 | Max: illimité</div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="training" class="tab-content">
+            <div id="trainingMessage" class="message"></div>
+            
+            <div class="training-container">
+                <div class="game-display">
+                    <h3>Visualisation du jeu</h3>
+                    <canvas id="gameCanvas"></canvas>
+                    
+                    <div class="slider-container">
+                        <label for="speedSlider">Vitesse de visualisation</label>
+                        <input type="range" id="speedSlider" min="0.5" max="5" step="0.5" value="1">
+                        <div style="text-align: center; margin-top: 5px; color: #999; font-size: 0.85em;">
+                            <span id="speedValue">1</span>x
+                        </div>
+                    </div>
+                    
+                    <div class="controls">
+                        <button class="btn-secondary btn-small" onclick="pauseTraining()" id="pauseBtn">Pause</button>
+                        <button class="btn-secondary btn-small" onclick="resumeTraining()" id="resumeBtn" style="display:none;">Reprendre</button>
+                    </div>
+                </div>
+                
+                <div class="stats">
+                    <h3>Statistiques en temps réel</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">Episode:</span>
+                        <span class="stat-value" id="currentEpisode">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Score:</span>
+                        <span class="stat-value" id="currentScore">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Pommes mangees:</span>
+                        <span class="stat-value" id="currentApples">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Pas:</span>
+                        <span class="stat-value" id="currentStep">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Epsilon:</span>
+                        <span class="stat-value" id="currentEpsilon">1.00</span>
+                    </div>
+                    
+                    <h3>Progression</h3>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <p style="text-align: center; margin-top: 10px; color: #999; font-size: 0.85em;">
+                        <span id="progressText">0%</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="results" class="tab-content">
+            <div id="resultsContent" style="text-align: center; padding: 40px;">
+                <p style="color: #999;">Aucun entraînement effectué. Lancez d'abord un entraînement.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="rewardChartPopup" class="fullscreen-popup">
+        <div class="popup-header">
+            <h2>Recompense moyenne par episode</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label style="font-size: 0.9em; font-weight: 500;">Lissage:</label>
+                    <select id="rewardSmoothingWindow" onchange="updateRewardChartPopup()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9em;">
+                        <option value="10">10 épisodes</option>
+                        <option value="100">100 épisodes</option>
+                        <option value="1000">1000 épisodes</option>
+                    </select>
+                </div>
+                <button class="popup-close" onclick="closeRewardChartPopup()">Fermer</button>
+            </div>
+        </div>
+        <div class="popup-content">
+            <canvas id="rewardChartPopupCanvas" style="height: 100%;"></canvas>
+        </div>
+    </div>
+    
+    <div id="applesChartPopup" class="fullscreen-popup">
+        <div class="popup-header">
+            <h2>Pommes mangees par episode</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label style="font-size: 0.9em; font-weight: 500;">Lissage:</label>
+                    <select id="applesSmoothingWindow" onchange="updateApplesChartPopup()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9em;">
+                        <option value="10">10 épisodes</option>
+                        <option value="100">100 épisodes</option>
+                        <option value="1000">1000 épisodes</option>
+                    </select>
+                </div>
+                <button class="popup-close" onclick="closeApplesChartPopup()">Fermer</button>
+            </div>
+        </div>
+        <div class="popup-content">
+            <canvas id="applesChartPopupCanvas" style="height: 100%;"></canvas>
+        </div>
+    </div>
+    
+    <div id="epsilonChartPopup" class="fullscreen-popup">
+        <div class="popup-header">
+            <h2>Epsilon - Exploration initiale</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label style="font-size: 0.9em; font-weight: 500;">Lissage:</label>
+                    <select id="epsilonSmoothingWindow" onchange="updateEpsilonChartPopup()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9em;">
+                        <option value="10">10 épisodes</option>
+                        <option value="100">100 épisodes</option>
+                        <option value="1000">1000 épisodes</option>
+                    </select>
+                </div>
+                <button class="popup-close" onclick="closeEpsilonChartPopup()">Fermer</button>
+            </div>
+        </div>
+        <div class="popup-content">
+            <canvas id="epsilonChartPopupCanvas" style="height: 100%;"></canvas>
+        </div>
+    </div>
+    
+    <div id="lengthChartPopup" class="fullscreen-popup">
+        <div class="popup-header">
+            <h2>Longueur moyenne des épisodes</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label style="font-size: 0.9em; font-weight: 500;">Lissage:</label>
+                    <select id="lengthSmoothingWindow" onchange="updateLengthChartPopup()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9em;">
+                        <option value="10">10 épisodes</option>
+                        <option value="100">100 épisodes</option>
+                        <option value="1000">1000 épisodes</option>
+                    </select>
+                </div>
+                <button class="popup-close" onclick="closeLengthChartPopup()">Fermer</button>
+            </div>
+        </div>
+        <div class="popup-content">
+            <canvas id="lengthChartPopupCanvas" style="height: 100%;"></canvas>
+        </div>
+    </div>
+    
+    <div id="applesRateChartPopup" class="fullscreen-popup">
+        <div class="popup-header">
+            <h2>Taux de pommes par épisode</h2>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label style="font-size: 0.9em; font-weight: 500;">Lissage:</label>
+                    <select id="applesRateSmoothingWindow" onchange="updateApplesRateChartPopup()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9em;">
+                        <option value="10">10 épisodes</option>
+                        <option value="100">100 épisodes</option>
+                        <option value="1000">1000 épisodes</option>
+                    </select>
+                </div>
+                <button class="popup-close" onclick="closeApplesRateChartPopup()">Fermer</button>
+            </div>
+        </div>
+        <div class="popup-content">
+            <canvas id="applesRateChartPopupCanvas" style="height: 100%;"></canvas>
+        </div>
+    </div>
+    
+    <script>
+const socket = io('http://127.0.0.1:5001');
+let trainingInProgress = false;
+let lastTrainingParams = null;
+let currentFrameIndex = 0;
+let lastRewardsDataSmall = null;
+let lastApplesDataSmall = null;
+let lastEpsilonData = null;
+let lastLengthData = null;
+let lastApplesRateData = null;
+let allFrames = [];
+let gameAnimationId = null;
+let lastFrameTime = 0;
+let animationSpeed = 1;
+let rewardChart = null;
+let applesChart = null;
+let epsilonChart = null;
+let lengthChart = null;
+let applesRateChart = null;
+let currentTrainingInterval = null;
+let gamePlaybackSpeed = 100;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 400;
+canvas.height = 400;
+
+socket.on('connect', () => {
+    console.log('WebSocket connected');
+    showMessage('Connecté au serveur', 'success');
+});
+
+socket.on('disconnect', () => {
+    console.log('WebSocket disconnected');
+    if (trainingInProgress) {
+        showMessage('Connexion perdue. Reconnexion en cours...', 'error');
+    }
+});
+
+socket.on('connect_error', (error) => {
+    console.error('Connection error:', error);
+    showMessage('Erreur de connexion: ' + error, 'error');
+});
+
+socket.on('training_progress', (data) => {
+    updateGameDisplay(data.frames);
+    updateStatsDisplay(data.progress);
+});
+
+socket.on('training_complete', (trainingData) => {
+    trainingInProgress = false;
+    displayResults(trainingData);
+    document.getElementById('pauseBtn').style.display = 'inline-block';
+    document.getElementById('resumeBtn').style.display = 'none';
+    showMessage('Entraînement terminé!', 'success');
+});
+
+socket.on('error', (data) => {
+    showMessage('Erreur: ' + data.message, 'error');
+    trainingInProgress = false;
+});
+
+document.querySelectorAll('.tab-button').forEach(button => {
+    button.addEventListener('click', function() {
+        const tabName = this.dataset.tab;
+        document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        document.getElementById(tabName).classList.add('active');
+    });
+});
+
+    function startTraining() {
+        const params = {
+            episodes: parseInt(document.getElementById('episodes').value),
+            max_steps: parseInt(document.getElementById('max_steps').value),
+            alpha: parseFloat(document.getElementById('alpha').value),
+            gamma: parseFloat(document.getElementById('gamma').value),
+            epsilon: parseFloat(document.getElementById('epsilon').value),
+            grid_size: parseInt(document.getElementById('grid_size').value),
+            vis_step: 1
+        };    lastTrainingParams = params;
+    trainingInProgress = true;
+    
+    document.querySelectorAll('.tab-button')[1].click();
+    
+    document.getElementById('currentEpisode').textContent = '0';
+    document.getElementById('currentScore').textContent = '0';
+    document.getElementById('currentApples').textContent = '0';
+    document.getElementById('currentStep').textContent = '0';
+    document.getElementById('currentEpsilon').textContent = '1.00';
+    document.getElementById('progressFill').style.width = '0%';
+    document.getElementById('progressText').textContent = '0%';
+    
+    socket.emit('start_training', params);
+}
+
+function updateStatsDisplay(progress) {
+    document.getElementById('currentEpisode').textContent = progress.episode + ' / ' + progress.total;
+    document.getElementById('currentScore').textContent = progress.reward.toFixed(2);
+    document.getElementById('currentApples').textContent = progress.apples;
+    document.getElementById('currentEpsilon').textContent = progress.epsilon.toFixed(2);
+    
+    const percentage = (progress.episode / progress.total) * 100;
+    document.getElementById('progressFill').style.width = percentage + '%';
+    document.getElementById('progressText').textContent = Math.round(percentage) + '%';
+}
+
+function pauseTraining() {
+    socket.emit('pause_training');
+    document.getElementById('pauseBtn').style.display = 'none';
+    document.getElementById('resumeBtn').style.display = 'inline-block';
+    showMessage('Entraînement pause', 'success');
+}
+
+function resumeTraining() {
+    socket.emit('resume_training');
+    document.getElementById('pauseBtn').style.display = 'inline-block';
+    document.getElementById('resumeBtn').style.display = 'none';
+    showMessage('Entraînement repris', 'success');
+}
+
+function updateGameDisplay(frames) {
+    if (frames.length === 0) return;
+    allFrames = frames;
+    currentFrameIndex = 0;
+    animateFrame();
+}
+
+function animateFrame() {
+    if (currentFrameIndex >= allFrames.length) {
+        currentFrameIndex = allFrames.length - 1;
+        return;
+    }
+    
+    const currentTime = performance.now();
+    const speed = parseFloat(document.getElementById('speedSlider').value);
+    const frameDelay = 50 / speed;
+    
+    if (currentTime - lastFrameTime > frameDelay) {
+        drawFrame(allFrames[currentFrameIndex]);
+        currentFrameIndex++;
+        lastFrameTime = currentTime;
+    }
+    
+    if (currentFrameIndex < allFrames.length) {
+        gameAnimationId = requestAnimationFrame(animateFrame);
+    }
+}
+
+function drawFrame(frameData) {
+    const grid = frameData.grid;
+    const gridSize = grid.length;
+    const cellSize = canvas.width / gridSize;
+    
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.strokeStyle = '#e5e5e5';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i <= gridSize; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * cellSize, 0);
+        ctx.lineTo(i * cellSize, canvas.height);
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(0, i * cellSize);
+        ctx.lineTo(canvas.width, i * cellSize);
+        ctx.stroke();
+    }
+    
+    for (let row = 0; row < gridSize; row++) {
+        for (let col = 0; col < gridSize; col++) {
+            const cell = grid[row][col];
+            const x = col * cellSize;
+            const y = row * cellSize;
+            
+            if (cell === 'S') {
+                ctx.fillStyle = '#333';
+                ctx.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+            } else if (cell === 's') {
+                ctx.fillStyle = '#999';
+                ctx.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+            } else if (cell === 'A') {
+                ctx.fillStyle = '#333';
+                ctx.beginPath();
+                ctx.arc(x + cellSize / 2, y + cellSize / 2, cellSize / 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+}
+
+document.getElementById('speedSlider').addEventListener('input', function() {
+    animationSpeed = parseFloat(this.value);
+    document.getElementById('speedValue').textContent = this.value;
+});
+
+function displayResults(trainingData) {
+    const resultsDiv = document.getElementById('resultsContent');
+    resultsDiv.innerHTML = '';
+    
+    const params = trainingData.params;
+    
+    const paramsDisplay = document.createElement('div');
+    paramsDisplay.className = 'params-display';
+    paramsDisplay.innerHTML = `
+        <h3>Parametres d'entrainement</h3>
+        <div class="param-row">
+            <div class="param-item">
+                <span class="param-label">Episodes:</span>
+                <span class="param-value">${params.episodes}</span>
+            </div>
+            <div class="param-item">
+                <span class="param-label">Max steps:</span>
+                <span class="param-value">${params.max_steps}</span>
+            </div>
+            <div class="param-item">
+                <span class="param-label">Alpha:</span>
+                <span class="param-value">${params.alpha}</span>
+            </div>
+            <div class="param-item">
+                <span class="param-label">Gamma:</span>
+                <span class="param-value">${params.gamma}</span>
+            </div>
+            <div class="param-item">
+                <span class="param-label">Epsilon:</span>
+                <span class="param-value">${params.epsilon}</span>
+            </div>
+            <div class="param-item">
+                <span class="param-label">Grille:</span>
+                <span class="param-value">${params.grid_size}x${params.grid_size}</span>
+            </div>
+        </div>
+    `;
+    resultsDiv.appendChild(paramsDisplay);
+    
+    const chartsContainer = document.createElement('div');
+    chartsContainer.className = 'charts-container';
+    
+    const rewardChartWrapper = document.createElement('div');
+    rewardChartWrapper.className = 'chart-wrapper';
+    rewardChartWrapper.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="chart-title">Recompense moyenne par episode</div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <label style="font-size: 0.85em; font-weight: 500;">Lissage:</label>
+                    <select id="rewardSmoothingWindowSmall" onchange="updateRewardChartSmall()" style="padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                        <option value="10">10</option>
+                        <option value="100">100</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </div>
+                <button class="btn-fullscreen" onclick="openRewardChartPopup()" style="padding: 8px 12px; font-size: 0.85em; margin: 0;">Voir en grand</button>
+            </div>
+        </div>
+        <canvas id="rewardChartCanvas"></canvas>
+    `;
+    chartsContainer.appendChild(rewardChartWrapper);
+    
+    const applesChartWrapper = document.createElement('div');
+    applesChartWrapper.className = 'chart-wrapper';
+    applesChartWrapper.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="chart-title">Pommes mangees par episode</div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <label style="font-size: 0.85em; font-weight: 500;">Lissage:</label>
+                    <select id="applesSmoothingWindowSmall" onchange="updateApplesChartSmall()" style="padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                        <option value="10">10</option>
+                        <option value="100">100</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </div>
+                <button class="btn-fullscreen" onclick="openApplesChartPopup()" style="padding: 8px 12px; font-size: 0.85em; margin: 0;">Voir en grand</button>
+            </div>
+        </div>
+        <canvas id="applesChartCanvas"></canvas>
+    `;
+    chartsContainer.appendChild(applesChartWrapper);
+    
+    const epsilonChartWrapper = document.createElement('div');
+    epsilonChartWrapper.className = 'chart-wrapper';
+    epsilonChartWrapper.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="chart-title">Epsilon - Exploration décroissante</div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <label style="font-size: 0.85em; font-weight: 500;">Lissage:</label>
+                    <select id="epsilonSmoothingWindowSmall" onchange="updateEpsilonChartSmall()" style="padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                        <option value="10">10</option>
+                        <option value="100">100</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </div>
+                <button class="btn-fullscreen" onclick="openEpsilonChartPopup()" style="padding: 8px 12px; font-size: 0.85em; margin: 0;">Voir en grand</button>
+            </div>
+        </div>
+        <canvas id="epsilonChartCanvas"></canvas>
+    `;
+    chartsContainer.appendChild(epsilonChartWrapper);
+    
+    const lengthChartWrapper = document.createElement('div');
+    lengthChartWrapper.className = 'chart-wrapper';
+    lengthChartWrapper.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="chart-title">Longueur moyenne des épisodes</div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <label style="font-size: 0.85em; font-weight: 500;">Lissage:</label>
+                    <select id="lengthSmoothingWindowSmall" onchange="updateLengthChartSmall()" style="padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                        <option value="10">10</option>
+                        <option value="100">100</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </div>
+                <button class="btn-fullscreen" onclick="openLengthChartPopup()" style="padding: 8px 12px; font-size: 0.85em; margin: 0;">Voir en grand</button>
+            </div>
+        </div>
+        <canvas id="lengthChartCanvas"></canvas>
+    `;
+    chartsContainer.appendChild(lengthChartWrapper);
+    
+    const applesRateChartWrapper = document.createElement('div');
+    applesRateChartWrapper.className = 'chart-wrapper';
+    applesRateChartWrapper.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <div class="chart-title">Taux de pommes par épisode</div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <label style="font-size: 0.85em; font-weight: 500;">Lissage:</label>
+                    <select id="applesRateSmoothingWindowSmall" onchange="updateApplesRateChartSmall()" style="padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                        <option value="10">10</option>
+                        <option value="100">100</option>
+                        <option value="1000">1000</option>
+                    </select>
+                </div>
+                <button class="btn-fullscreen" onclick="openApplesRateChartPopup()" style="padding: 8px 12px; font-size: 0.85em; margin: 0;">Voir en grand</button>
+            </div>
+        </div>
+        <canvas id="applesRateChartCanvas"></canvas>
+    `;
+    chartsContainer.appendChild(applesRateChartWrapper);
+    
+    resultsDiv.appendChild(chartsContainer);
+    
+    const replayDiv = document.createElement('div');
+    replayDiv.style.marginTop = '30px';
+    replayDiv.style.textAlign = 'center';
+    replayDiv.innerHTML = `
+        <div style="display: flex; gap: 15px; justify-content: center; margin-bottom: 15px;">
+            <button class="btn-primary" onclick="startReplay()" style="max-width: 300px;">Rejouer l'entraînement</button>
+            <button class="btn-primary" onclick="playLiveGame()" style="max-width: 300px;">Jouer une partie en direct</button>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 15px;">
+            <label style="font-weight: 500; color: #333; margin: 0;">Vitesse de visualisation:</label>
+            <input type="range" id="gameSpeedSlider" min="0.5" max="5" step="0.5" value="1" style="width: 200px; cursor: pointer;">
+            <div style="text-align: center; min-width: 40px; color: #999; font-size: 0.85em;">
+                <span id="gameSpeedValue">1</span>x
+            </div>
+        </div>
+    `;
+    resultsDiv.appendChild(replayDiv);
+    
+    const speedSlider = document.getElementById('gameSpeedSlider');
+    const speedLabel = document.getElementById('gameSpeedValue');
+    if (speedSlider) {
+        speedSlider.addEventListener('input', (e) => {
+            const speedMultiplier = parseFloat(e.target.value);
+            speedLabel.textContent = speedMultiplier;
+            gamePlaybackSpeed = Math.round(100 / speedMultiplier);
+        });
+    }
+    
+    lastRewardsData = trainingData.rewards;
+    lastApplesData = trainingData.apples;
+    lastRewardsDataSmall = trainingData.rewards;
+    lastApplesDataSmall = trainingData.apples;
+    lastEpsilonData = trainingData.epsilons;
+    lastLengthData = trainingData.lengths;
+    lastApplesRateData = trainingData.apples;
+    
+    setTimeout(() => {
+        createRewardChart(trainingData.rewards);
+        createApplesChart(trainingData.apples);
+        createEpsilonChart(trainingData.epsilons);
+        createLengthChart(trainingData.lengths);
+        createApplesRateChart(trainingData.apples);
+    }, 100);
+}
+
+function createRewardChart(rewards, windowSize = 10) {
+    const ctxReward = document.getElementById('rewardChartCanvas');
+    const labels = rewards.map((_, i) => i + 1);
+    const smoothed = smoothData(rewards, windowSize);
+    
+    if (rewardChart) {
+        rewardChart.destroy();
+    }
+    
+    rewardChart = new Chart(ctxReward, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Recompense',
+                data: rewards.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 12 }, padding: 15 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
+function createApplesChart(apples, windowSize = 10) {
+    const ctxApples = document.getElementById('applesChartCanvas');
+    const labels = apples.map((_, i) => i + 1);
+    const smoothed = smoothData(apples, windowSize);
+    
+    if (applesChart) {
+        applesChart.destroy();
+    }
+    
+    applesChart = new Chart(ctxApples, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Pommes',
+                data: apples.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.4)',
+                borderColor: 'rgba(150, 150, 150, 0.4)',
+                pointRadius: 1,
+                pointHoverRadius: 2,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 12 }, padding: 15 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
+function updateRewardChartSmall() {
+    if (!lastRewardsDataSmall) return;
+    
+    const windowSize = parseInt(document.getElementById('rewardSmoothingWindowSmall').value);
+    createRewardChart(lastRewardsDataSmall, windowSize);
+}
+
+function updateApplesChartSmall() {
+    if (!lastApplesDataSmall) return;
+    
+    const windowSize = parseInt(document.getElementById('applesSmoothingWindowSmall').value);
+    createApplesChart(lastApplesDataSmall, windowSize);
+}
+
+function smoothData(data, windowSize) {
+    const result = [];
+    for (let i = 0; i < data.length; i++) {
+        const start = Math.max(0, i - Math.floor(windowSize / 2));
+        const end = Math.min(data.length, i + Math.ceil(windowSize / 2));
+        const window = data.slice(start, end);
+        const avg = window.reduce((a, b) => a + b, 0) / window.length;
+        result.push(avg);
+    }
+    return result;
+}
+
+function createEpsilonChart(epsilons, windowSize = 10) {
+    const ctxEpsilon = document.getElementById('epsilonChartCanvas');
+    const labels = epsilons.map((_, i) => i + 1);
+    const smoothed = smoothData(epsilons, windowSize);
+    
+    if (epsilonChart) {
+        epsilonChart.destroy();
+    }
+    
+    epsilonChart = new Chart(ctxEpsilon, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Epsilon',
+                data: epsilons.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 12 }, padding: 15 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 1,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
+function createLengthChart(lengths, windowSize = 10) {
+    const ctxLength = document.getElementById('lengthChartCanvas');
+    const labels = lengths.map((_, i) => i + 1);
+    const smoothed = smoothData(lengths, windowSize);
+    
+    if (lengthChart) {
+        lengthChart.destroy();
+    }
+    
+    lengthChart = new Chart(ctxLength, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Longueur',
+                data: lengths.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 12 }, padding: 15 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
+function createApplesRateChart(apples, windowSize = 10) {
+    const ctxApplesRate = document.getElementById('applesRateChartCanvas');
+    const labels = apples.map((_, i) => i + 1);
+    const smoothed = smoothData(apples, windowSize);
+    
+    if (applesRateChart) {
+        applesRateChart.destroy();
+    }
+    
+    applesRateChart = new Chart(ctxApplesRate, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Pommes',
+                data: apples.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 12 }, padding: 15 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
+function updateEpsilonChartSmall() {
+    if (!lastEpsilonData) return;
+    
+    const windowSize = parseInt(document.getElementById('epsilonSmoothingWindowSmall').value);
+    createEpsilonChart(lastEpsilonData, windowSize);
+}
+
+function updateLengthChartSmall() {
+    if (!lastLengthData) return;
+    
+    const windowSize = parseInt(document.getElementById('lengthSmoothingWindowSmall').value);
+    createLengthChart(lastLengthData, windowSize);
+}
+
+function updateApplesRateChartSmall() {
+    if (!lastApplesRateData) return;
+    
+    const windowSize = parseInt(document.getElementById('applesRateSmoothingWindowSmall').value);
+    createApplesRateChart(lastApplesRateData, windowSize);
+}
+
+async function startReplay() {
+    if (!lastTrainingParams) {
+        showMessage('Veuillez d\'abord faire un entrainement', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/replay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                episodes: 1,
+                grid_size: lastTrainingParams.grid_size
+            })
+        });
+        
+        let replayData = await response.json();
+        
+        if (!replayData) {
+            showMessage('Erreur lors du replay', 'error');
+            return;
+        }
+        
+        if (!Array.isArray(replayData)) {
+            replayData = [replayData];
+        }
+        
+        if (replayData.length === 0) {
+            showMessage('Erreur lors du replay', 'error');
+            return;
+        }
+        
+        const resultsDiv = document.getElementById('resultsContent');
+        
+        let replayDiv = document.getElementById('replayContainer');
+        if (!replayDiv) {
+            replayDiv = document.createElement('div');
+            replayDiv.id = 'replayContainer';
+            replayDiv.style.marginTop = '30px';
+            replayDiv.style.background = '#f9f9f9';
+            replayDiv.style.padding = '20px';
+            replayDiv.style.borderRadius = '6px';
+            resultsDiv.appendChild(replayDiv);
+        }
+        
+        replayDiv.innerHTML = `
+            <h3>Visualisation de la partie rejouee</h3>
+            <canvas id="replayCanvas"></canvas>
+            <div style="margin-top: 20px; text-align: center;">
+                <div class="stat-item" style="justify-content: center; gap: 30px;">
+                    <div>
+                        <span class="stat-label">Score final:</span>
+                        <span class="stat-value" id="replayFinalScore">-</span>
+                    </div>
+                    <div>
+                        <span class="stat-label">Pommes mangees:</span>
+                        <span class="stat-value" id="replayFinalApples">-</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const replayCanvas = document.getElementById('replayCanvas');
+        replayCanvas.width = 400;
+        replayCanvas.height = 400;
+        
+        const frames = replayData[0].frames || [];
+        let frameIdx = 0;
+        
+        function drawReplayFrame() {
+            if (frameIdx < frames.length) {
+                const ctxReplay = replayCanvas.getContext('2d');
+                const frame = frames[frameIdx];
+                
+                const grid = frame.grid;
+                const gridSize = grid.length;
+                const cellSize = replayCanvas.width / gridSize;
+                
+                ctxReplay.fillStyle = '#fff';
+                ctxReplay.fillRect(0, 0, replayCanvas.width, replayCanvas.height);
+                
+                ctxReplay.strokeStyle = '#e5e5e5';
+                ctxReplay.lineWidth = 0.5;
+                for (let i = 0; i <= gridSize; i++) {
+                    ctxReplay.beginPath();
+                    ctxReplay.moveTo(i * cellSize, 0);
+                    ctxReplay.lineTo(i * cellSize, replayCanvas.height);
+                    ctxReplay.stroke();
+                    
+                    ctxReplay.beginPath();
+                    ctxReplay.moveTo(0, i * cellSize);
+                    ctxReplay.lineTo(replayCanvas.width, i * cellSize);
+                    ctxReplay.stroke();
+                }
+                
+                for (let row = 0; row < gridSize; row++) {
+                    for (let col = 0; col < gridSize; col++) {
+                        const cell = grid[row][col];
+                        const x = col * cellSize;
+                        const y = row * cellSize;
+                        
+                        if (cell === 'S') {
+                            ctxReplay.fillStyle = '#333';
+                            ctxReplay.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                            ctxReplay.strokeStyle = '#000';
+                            ctxReplay.lineWidth = 2;
+                            ctxReplay.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                        } else if (cell === 's') {
+                            ctxReplay.fillStyle = '#999';
+                            ctxReplay.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                        } else if (cell === 'A') {
+                            ctxReplay.fillStyle = '#333';
+                            ctxReplay.beginPath();
+                            ctxReplay.arc(x + cellSize / 2, y + cellSize / 2, cellSize / 2.5, 0, Math.PI * 2);
+                            ctxReplay.fill();
+                        }
+                    }
+                }
+                
+                document.getElementById('replayFinalScore').textContent = frame.score.toFixed(2);
+                document.getElementById('replayFinalApples').textContent = frame.apples;
+                
+                frameIdx++;
+                setTimeout(drawReplayFrame, gamePlaybackSpeed);
+            } else {
+                document.getElementById('replayFinalScore').textContent = replayData[0].final_reward.toFixed(2);
+                document.getElementById('replayFinalApples').textContent = replayData[0].apples_eaten;
+            }
+        }
+        
+        drawReplayFrame();
+    } catch (error) {
+        console.error('Erreur:', error);
+        showMessage('Erreur lors du replay', 'error');
+    }
+}
+
+function showMessage(text, type) {
+    const msgEl = document.getElementById('trainingMessage');
+    msgEl.textContent = text;
+    msgEl.className = 'message ' + type;
+    
+    if (type === 'success') {
+        setTimeout(() => {
+            msgEl.style.display = 'none';
+        }, 5000);
+    }
+}
+
+async function playLiveGame() {
+    if (!lastTrainingParams) {
+        showMessage('Veuillez d\'abord faire un entrainement', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/replay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                episodes: 1,
+                grid_size: lastTrainingParams.grid_size
+            })
+        });
+        
+        let liveGameData = await response.json();
+        
+        if (!liveGameData) {
+            showMessage('Erreur lors du jeu', 'error');
+            return;
+        }
+        
+        if (!Array.isArray(liveGameData)) {
+            liveGameData = [liveGameData];
+        }
+        
+        if (liveGameData.length === 0) {
+            showMessage('Erreur lors du jeu', 'error');
+            return;
+        }
+        
+        const resultsDiv = document.getElementById('resultsContent');
+        
+        let liveGameDiv = document.getElementById('liveGameContainer');
+        if (!liveGameDiv) {
+            liveGameDiv = document.createElement('div');
+            liveGameDiv.id = 'liveGameContainer';
+            liveGameDiv.style.marginTop = '40px';
+            liveGameDiv.style.background = '#f9f9f9';
+            liveGameDiv.style.padding = '20px';
+            liveGameDiv.style.borderRadius = '6px';
+            resultsDiv.appendChild(liveGameDiv);
+        }
+        
+        liveGameDiv.innerHTML = `
+            <h3>Partie en direct - Agent exploitant sa politique apprise</h3>
+            <canvas id="liveGameCanvas"></canvas>
+            <div style="margin-top: 20px; text-align: center;">
+                <div class="stat-item" style="justify-content: center; gap: 30px;">
+                    <div>
+                        <span class="stat-label">Score actuel:</span>
+                        <span class="stat-value" id="liveGameScore">-</span>
+                    </div>
+                    <div>
+                        <span class="stat-label">Pommes mangees:</span>
+                        <span class="stat-value" id="liveGameApples">-</span>
+                    </div>
+                    <div>
+                        <span class="stat-label">Pas:</span>
+                        <span class="stat-value" id="liveGameStep">-</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        resultsDiv.style.position = 'relative';
+        
+        const liveGameCanvas = document.getElementById('liveGameCanvas');
+        liveGameCanvas.width = 400;
+        liveGameCanvas.height = 400;
+        
+        const frames = liveGameData[0].frames || [];
+        let frameIdx = 0;
+        
+        function drawLiveGameFrame() {
+            if (frameIdx < frames.length) {
+                const ctxLive = liveGameCanvas.getContext('2d');
+                const frame = frames[frameIdx];
+                
+                const grid = frame.grid;
+                const gridSize = grid.length;
+                const cellSize = liveGameCanvas.width / gridSize;
+                
+                ctxLive.fillStyle = '#fff';
+                ctxLive.fillRect(0, 0, liveGameCanvas.width, liveGameCanvas.height);
+                
+                ctxLive.strokeStyle = '#e5e5e5';
+                ctxLive.lineWidth = 0.5;
+                for (let i = 0; i <= gridSize; i++) {
+                    ctxLive.beginPath();
+                    ctxLive.moveTo(i * cellSize, 0);
+                    ctxLive.lineTo(i * cellSize, liveGameCanvas.height);
+                    ctxLive.stroke();
+                    
+                    ctxLive.beginPath();
+                    ctxLive.moveTo(0, i * cellSize);
+                    ctxLive.lineTo(liveGameCanvas.width, i * cellSize);
+                    ctxLive.stroke();
+                }
+                
+                for (let row = 0; row < gridSize; row++) {
+                    for (let col = 0; col < gridSize; col++) {
+                        const cell = grid[row][col];
+                        const x = col * cellSize;
+                        const y = row * cellSize;
+                        
+                        if (cell === 'S') {
+                            ctxLive.fillStyle = '#333';
+                            ctxLive.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                            ctxLive.strokeStyle = '#000';
+                            ctxLive.lineWidth = 2;
+                            ctxLive.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                        } else if (cell === 's') {
+                            ctxLive.fillStyle = '#999';
+                            ctxLive.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                        } else if (cell === 'A') {
+                            ctxLive.fillStyle = '#333';
+                            ctxLive.beginPath();
+                            ctxLive.arc(x + cellSize / 2, y + cellSize / 2, cellSize / 2.5, 0, Math.PI * 2);
+                            ctxLive.fill();
+                        }
+                    }
+                }
+                
+                document.getElementById('liveGameScore').textContent = frame.score.toFixed(2);
+                document.getElementById('liveGameApples').textContent = frame.apples;
+                document.getElementById('liveGameStep').textContent = frame.step;
+                
+                frameIdx++;
+                setTimeout(drawLiveGameFrame, gamePlaybackSpeed);
+            } else {
+                document.getElementById('liveGameScore').textContent = liveGameData[0].final_reward.toFixed(2);
+                document.getElementById('liveGameApples').textContent = liveGameData[0].apples_eaten;
+                document.getElementById('liveGameStep').textContent = frames.length;
+            }
+        }
+        
+        drawLiveGameFrame();
+    } catch (error) {
+        console.error('Erreur:', error);
+        showMessage('Erreur lors du jeu', 'error');
+    }
+}
+
+let rewardChartPopup = null;
+let applesChartPopup = null;
+let lastRewardsData = null;
+let lastApplesData = null;
+
+function openRewardChartPopup() {
+    const popup = document.getElementById('rewardChartPopup');
+    popup.classList.add('active');
+    
+    if (lastRewardsData) {
+        setTimeout(() => {
+            createRewardChartPopup(lastRewardsData);
+        }, 100);
+    }
+}
+
+function closeRewardChartPopup() {
+    const popup = document.getElementById('rewardChartPopup');
+    popup.classList.remove('active');
+}
+
+function openApplesChartPopup() {
+    const popup = document.getElementById('applesChartPopup');
+    popup.classList.add('active');
+    
+    if (lastApplesData) {
+        setTimeout(() => {
+            createApplesChartPopup(lastApplesData);
+        }, 100);
+    }
+}
+
+function closeApplesChartPopup() {
+    const popup = document.getElementById('applesChartPopup');
+    popup.classList.remove('active');
+}
+
+function openEpsilonChartPopup() {
+    const popup = document.getElementById('epsilonChartPopup');
+    popup.classList.add('active');
+    
+    if (lastEpsilonData) {
+        setTimeout(() => {
+            createEpsilonChartPopup(lastEpsilonData);
+        }, 100);
+    }
+}
+
+function closeEpsilonChartPopup() {
+    const popup = document.getElementById('epsilonChartPopup');
+    popup.classList.remove('active');
+}
+
+function openLengthChartPopup() {
+    const popup = document.getElementById('lengthChartPopup');
+    popup.classList.add('active');
+    
+    if (lastLengthData) {
+        setTimeout(() => {
+            createLengthChartPopup(lastLengthData);
+        }, 100);
+    }
+}
+
+function closeLengthChartPopup() {
+    const popup = document.getElementById('lengthChartPopup');
+    popup.classList.remove('active');
+}
+
+function openApplesRateChartPopup() {
+    const popup = document.getElementById('applesRateChartPopup');
+    popup.classList.add('active');
+    
+    if (lastApplesRateData) {
+        setTimeout(() => {
+            createApplesRateChartPopup(lastApplesRateData);
+        }, 100);
+    }
+}
+
+function closeApplesRateChartPopup() {
+    const popup = document.getElementById('applesRateChartPopup');
+    popup.classList.remove('active');
+}
+
+function createRewardChartPopup(rewards) {
+    lastRewardsData = rewards;
+    updateRewardChartPopup();
+}
+
+function updateRewardChartPopup() {
+    if (!lastRewardsData) return;
+    
+    const ctxReward = document.getElementById('rewardChartPopupCanvas');
+    const windowSize = parseInt(document.getElementById('rewardSmoothingWindow').value);
+    const labels = lastRewardsData.map((_, i) => i + 1);
+    const smoothed = smoothData(lastRewardsData, windowSize);
+    
+    if (rewardChartPopup) {
+        rewardChartPopup.destroy();
+    }
+    
+    rewardChartPopup = new Chart(ctxReward, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Recompense',
+                data: lastRewardsData.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4,
+                segment: {
+                    borderColor: ctx => ctx.p0DataIndex === ctx.p1DataIndex ? 'rgba(0,0,0,0)' : '#ff9800'
+                }
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 14 }, padding: 20 }
+                }
+            },
+            scales: {
+                y: {
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+}
+
+function createApplesChartPopup(apples) {
+    lastApplesData = apples;
+    updateApplesChartPopup();
+}
+
+function updateApplesChartPopup() {
+    if (!lastApplesData) return;
+    
+    const ctxApples = document.getElementById('applesChartPopupCanvas');
+    const windowSize = parseInt(document.getElementById('applesSmoothingWindow').value);
+    const labels = lastApplesData.map((_, i) => i + 1);
+    const smoothed = smoothData(lastApplesData, windowSize);
+    
+    if (applesChartPopup) {
+        applesChartPopup.destroy();
+    }
+    
+    applesChartPopup = new Chart(ctxApples, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Pommes',
+                data: lastApplesData.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.4)',
+                borderColor: 'rgba(150, 150, 150, 0.4)',
+                pointRadius: 1,
+                pointHoverRadius: 2,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4,
+                segment: {
+                    borderColor: ctx => ctx.p0DataIndex === ctx.p1DataIndex ? 'rgba(0,0,0,0)' : '#ff9800'
+                }
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 14 }, padding: 20 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+}
+
+function createEpsilonChartPopup(epsilons) {
+    lastEpsilonData = epsilons;
+    updateEpsilonChartPopup();
+}
+
+function updateEpsilonChartPopup() {
+    if (!lastEpsilonData) return;
+    
+    const ctxEpsilon = document.getElementById('epsilonChartPopupCanvas');
+    const windowSize = parseInt(document.getElementById('epsilonSmoothingWindow').value || 10);
+    const labels = lastEpsilonData.map((_, i) => i + 1);
+    const smoothed = smoothData(lastEpsilonData, windowSize);
+    
+    if (epsilonChartPopup) {
+        epsilonChartPopup.destroy();
+    }
+    
+    epsilonChartPopup = new Chart(ctxEpsilon, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Epsilon',
+                data: lastEpsilonData.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 14 }, padding: 20 }
+                }
+            },
+            scales: {
+                y: {
+                    max: 1,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+}
+
+function createLengthChartPopup(lengths) {
+    lastLengthData = lengths;
+    updateLengthChartPopup();
+}
+
+function updateLengthChartPopup() {
+    if (!lastLengthData) return;
+    
+    const ctxLength = document.getElementById('lengthChartPopupCanvas');
+    const windowSize = parseInt(document.getElementById('lengthSmoothingWindow').value || 10);
+    const labels = lastLengthData.map((_, i) => i + 1);
+    const smoothed = smoothData(lastLengthData, windowSize);
+    
+    if (lengthChartPopup) {
+        lengthChartPopup.destroy();
+    }
+    
+    lengthChartPopup = new Chart(ctxLength, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Longueur',
+                data: lastLengthData.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 14 }, padding: 20 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+}
+
+function createApplesRateChartPopup(apples) {
+    lastApplesRateData = apples;
+    updateApplesRateChartPopup();
+}
+
+function updateApplesRateChartPopup() {
+    if (!lastApplesRateData) return;
+    
+    const ctxApplesRate = document.getElementById('applesRateChartPopupCanvas');
+    const windowSize = parseInt(document.getElementById('applesRateSmoothingWindow').value || 10);
+    const labels = lastApplesRateData.map((_, i) => i + 1);
+    const smoothed = smoothData(lastApplesRateData, windowSize);
+    
+    if (applesRateChartPopup) {
+        applesRateChartPopup.destroy();
+    }
+    
+    applesRateChartPopup = new Chart(ctxApplesRate, {
+        type: 'scatter',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Pommes',
+                data: lastApplesRateData.map((value, idx) => ({x: idx + 1, y: value})),
+                backgroundColor: 'rgba(150, 150, 150, 0.8)',
+                borderColor: 'rgba(150, 150, 150, 0.8)',
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                showLine: false
+            }, {
+                label: 'Tendance',
+                data: smoothed.map((value, idx) => ({x: idx + 1, y: value})),
+                borderColor: '#ff9800',
+                backgroundColor: 'transparent',
+                borderWidth: 3,
+                pointRadius: 0,
+                showLine: true,
+                fill: false,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: { font: { size: 14 }, padding: 20 }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { display: true, color: '#f0f0f0' },
+                    ticks: { font: { size: 12 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 12 } }
+                }
+            }
+        }
+    });
+}
+
+let epsilonChartPopup = null;
+let lengthChartPopup = null;
+let applesRateChartPopup = null;
+    </script>
+</body>
+</html>

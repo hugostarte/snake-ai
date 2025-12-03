@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Projet – Snake avec apprentissage par renforcement</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; line-height: 1.6; }
+    h1, h2, h3 { color: #1a4e8a; }
+    code { font-family: "Fira Code", "Consolas", monospace; background-color: #f5f5f5; padding: 2px 4px; border-radius: 4px; }
+    .box { border-left: 4px solid #1a4e8a; padding-left: 10px; margin: 15px 0; background: #f8fbff; }
+    ul, ol { margin-left: 22px; }
+  </style>
+</head>
+<body>
+<h1>Projet – Snake avec apprentissage par renforcement</h1>
+
+<div class="box">
+  <h2>Contexte</h2>
+  <p>
+    Ce projet s'inscrit dans la continuité des TP sur l'apprentissage par renforcement :
+  </p>
+  <ul>
+    <li>TP1/TP2 : hasard, récompenses, simulation (pile ou face)</li>
+    <li>TP3 : environnement labyrinthe et agent aléatoire</li>
+    <li>TP4 : Q-Learning sur le labyrinthe</li>
+    <li>TP5 : exploration et réglage des hyperparamètres</li>
+    <li>TP6 : réutilisation du Q-Learning sur un autre jeu (Coin Collector)</li>
+  </ul>
+  <p>
+    Vous allez maintenant appliquer ces notions à un jeu plus riche : <strong>Snake</strong>.
+  </p>
+</div>
+
+<h2>1. Objectif du projet</h2>
+<p>
+Vous devez implémenter une version simplifiée du jeu <strong>Snake</strong> dans laquelle un
+<strong>agent apprend à jouer tout seul</strong> grâce au <strong>Q-Learning</strong> :
+</p>
+<ul>
+  <li>se déplacer sur une grille,</li>
+  <li>manger des pommes,</li>
+  <li>éviter de mourir (mur ou son propre corps),</li>
+  <li>maximiser sa récompense cumulée sur un épisode.</li>
+</ul>
+<p>
+L'objectif pédagogique est de réutiliser les concepts vus en TP (agent, environnement,
+états, actions, récompenses, épisodes, Q-Learning) dans un jeu plus ouvert,
+et de réfléchir à la <strong>modélisation</strong> du problème.
+</p>
+
+<h2>2. Description du jeu Snake</h2>
+
+<ul>
+  <li>Le jeu se déroule sur une grille (par exemple 10 × 10).</li>
+  <li>Le serpent est une suite de cases contiguës :
+    <ul>
+      <li>la première case est la <strong>tête</strong>,</li>
+      <li>le reste forme le <strong>corps</strong> qui suit la tête.</li>
+    </ul>
+  </li>
+  <li>À chaque tour :
+    <ul>
+      <li>l'agent choisit une action (monter, descendre, gauche, droite),</li>
+      <li>la tête avance d'une case dans cette direction,</li>
+      <li>le corps suit la trajectoire de la tête.</li>
+    </ul>
+  </li>
+  <li>Une <strong>pomme</strong> est placée sur une case libre :
+    <ul>
+      <li>si la tête du serpent arrive sur la pomme :
+        <ul>
+          <li>le serpent <strong>grandit</strong> (sa longueur augmente),</li>
+          <li>une nouvelle pomme apparaît sur une autre case libre.</li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+  <li>Un épisode se termine si :
+    <ul>
+      <li>le serpent sort de la grille (collision mur),</li>
+      <li>le serpent entre en collision avec son propre corps,</li>
+      <li>un nombre maximal de pas est atteint (par exemple 200).</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>3. Modélisation RL à fournir</h2>
+
+<p>
+Vous devez <strong>définir clairement</strong> votre modélisation RL, puis l'expliquer dans votre rapport.
+</p>
+
+<h3>3.1. États</h3>
+<p>
+Proposez une représentation d'état qui permette à l'agent de prendre des décisions intelligentes.
+Quelques idées (à combiner ou adapter) :
+</p>
+<ul>
+  <li>Position de la tête du serpent.</li>
+  <li>Position de la pomme (ou position relative de la pomme par rapport à la tête).</li>
+  <li>Direction actuelle du serpent.</li>
+  <li>Présence de danger immédiat devant / à gauche / à droite (mur ou corps).</li>
+</ul>
+<p>
+L'état doit être représenté sous une forme simple (tuple, chaîne, etc.) pour
+pouvoir indexer une table Q : <code>Q[state, action]</code>.
+</p>
+
+<h3>3.2. Actions</h3>
+<p>Les actions possibles de l'agent sont :</p>
+<ul>
+  <li><code>up</code></li>
+  <li><code>down</code></li>
+  <li><code>left</code></li>
+  <li><code>right</code></li>
+</ul>
+<p>
+Vous devez gérer les cas impossibles ou dangereux (par exemple : interdiction ou gestion
+spéciale du demi-tour immédiat dans son propre corps).
+</p>
+
+<h3>3.3. Récompenses</h3>
+<p>Proposez un schéma de récompenses cohérent. Exemple à titre indicatif :</p>
+<ul>
+  <li><strong>+10</strong> : le serpent mange une pomme,</li>
+  <li><strong>−10</strong> : le serpent meurt (mur ou corps) → fin d'épisode,</li>
+  <li><strong>−0.1</strong> : à chaque pas (pour encourager les trajectoires rapides).</li>
+</ul>
+<p>
+Vous pouvez ajouter des récompenses supplémentaires si vous les justifiez (ex : petite
+récompense si le serpent se rapproche de la pomme, pénalité s'il s'en éloigne).
+</p>
+
+<h2>4. Couche Web à ajouter</h2>
+
+<p>
+En plus du code Python « classique » (environnement + agent + boucle d'entraînement),
+vous devez ajouter une <strong>couche Web</strong> offrant une interface simple pour :
+</p>
+
+<h3>4.1. Onglet <em>Training</em></h3>
+<p>
+Créer un onglet ou une page « Training » qui permet :
+</p>
+<ul>
+  <li>de saisir les <strong>paramètres d'entraînement</strong> :
+    <ul>
+      <li>nombre d'épisodes,</li>
+      <li>nombre de pas maximum par épisode,</li>
+      <li>valeurs de <code>alpha</code>, <code>gamma</code>, <code>epsilon</code>,</li>
+      <li>éventuellement taille de la grille, seed, etc.</li>
+    </ul>
+  </li>
+  <li>d'avoir un <strong>bouton « Lancer l'entraînement »</strong> qui exécute votre fonction
+      d'apprentissage avec ces paramètres.</li>
+  <li>d'afficher un message de fin d'entraînement (et éventuellement un résumé texte :
+      récompense moyenne, nombre de pommes mangées, etc.).</li>
+</ul>
+
+<h3>4.2. Onglet <em>Résultats</em></h3>
+<p>
+Créer un onglet ou une page « Résultats » qui affiche :
+</p>
+<ul>
+  <li>au minimum une <strong>courbe de récompense moyenne par épisode</strong>,</li>
+  <li>si possible, une courbe du nombre moyen de pommes mangées par épisode,</li>
+  <li>les paramètres utilisés pour l'entraînement affiché (α, γ, ε, nb d'épisodes, etc.).</li>
+</ul>
+<p>
+Option fortement recommandée :
+</p>
+<ul>
+  <li>un bouton « Rejouer une partie » qui lance une partie de démonstration avec
+      la politique apprise, et affiche l'évolution du serpent (sous forme de grille
+      texte ou d'une petite animation simplifiée).</li>
+</ul>
+
+<h2>5. Livrables attendus</h2>
+
+<ul>
+  <li><strong>Code source</strong> (environnement Snake, agent Q-Learning, scripts d'entraînement, interface Web).</li>
+  <li><strong>Interface Web fonctionnelle</strong> avec onglet Training et onglet Résultats.</li>
+  <li><strong>Courbes</strong> (graphique(s) de récompense moyenne, éventuellement autres métriques).</li>
+  <li><strong>Rapport ou diapos</strong> (2 à 4 pages / slides) présentant :
+    <ul>
+      <li>la modélisation (états, actions, récompenses),</li>
+      <li>les choix de paramètres (α, γ, ε),</li>
+      <li>les résultats observés (convergence, comportements intéressants),</li>
+      <li>les limites et pistes d'amélioration.</li>
+    </ul>
+  </li>
+  <li><strong>Présentation orale / démo</strong> montrant :
+    <ul>
+      <li>l'interface Web,</li>
+      <li>un exemple d'entraînement (ou un résumé),</li>
+      <li>une partie jouée par l'agent entraîné.</li>
+    </ul>
+  </li>
+</ul>
+
+</body>
+</html>

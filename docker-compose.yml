@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  snake-rl:
+    build: .
+    container_name: snake-rl-training
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend/models:/app/backend/models
+    environment:
+      - FLASK_ENV=production
+    restart: unless-stopped
